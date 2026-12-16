@@ -52,13 +52,15 @@ def com_play():
     print(f"Computer guees the number in {chance} chance.")
 
 def option():
-    play_option = input("Who will estimate the number? (User/Computer): ").strip().lower()
-    if play_option == "user":
-        user_play()
-    elif play_option == "computer":
-        com_play()
-    else:
-        print("You enterd invalid value")
+    while True:
+        play_option = input("Who will estimate the number? (User/Computer): ").strip().lower()
+        if play_option == "user":
+            user_play()
+        elif play_option == "computer":
+            com_play()
+            break
+        else:
+            print("You enterd invalid value")
 
 def menu():
     print("MAIN MENU\nPlay game\nExit")
