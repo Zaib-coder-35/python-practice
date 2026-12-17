@@ -59,13 +59,28 @@ def com_play():
             print("You enterd invalid vale.")
     print(f"Computer guees the number in {chance} chance.")
 
+def condition():
+    while True:
+        user_input = input("Do you want to play again? (Yes/No): ").strip().lower()
+        if user_input == "yes":
+            option()
+            break
+        elif user_input == "no":
+            print("Thanks for playing.")
+            break
+        else:
+            print("You enterd invalid value.")
+
 def option():
     while True:
         play_option = input("Who will estimate the number? (User/Computer): ").strip().lower()
         if play_option == "user":
             user_play()
+            condition()
+            break
         elif play_option == "computer":
             com_play()
+            condition()
             break
         else:
             print("You enterd invalid value")
@@ -74,13 +89,14 @@ def menu():
     user_name()
     print("MAIN MENU\nPlay game\nView rules\nExit")
     while True:
-        menu_input =  input("Enter your choice (Play game/Exit): ").strip().lower()
+        menu_input =  input("Enter your choice (Play game/View rules/Exit): ").strip().lower()
         if menu_input == "exit":
             return
         elif menu_input == "view rules":
             rules()
         elif menu_input == "play game":
             option()
+            return
         else:
             print("You enterd invalid value")
     
