@@ -21,7 +21,12 @@ def user_play():
     chance = 1
     
     while True:
-        user_guess = int(input("Enter your guees: "))
+        while True:
+            try:
+                user_guess = int(input("Enter your guess: "))
+                break
+            except ValueError:
+                print("Invalid input! Please enter a number.")
         if user_guess == com_choice:
             print("You win.")
             break
