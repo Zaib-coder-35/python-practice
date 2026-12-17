@@ -12,7 +12,7 @@ def user_name():
     while True:
         name = input("Enter your name: ")
         if name == "":
-            print("It is ncessary.")
+            print("It is necessary.")
         else:
             return name
 
@@ -26,7 +26,7 @@ def user_play():
                 user_guess = int(input("Enter your guess: "))
                 break
             except ValueError:
-                print("Invalid input! Please enter a number.")
+                print("Oops!  That was no valid number.  Try again...")
         if user_guess == com_choice:
             print("You win.")
             break
