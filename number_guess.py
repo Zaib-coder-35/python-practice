@@ -1,5 +1,13 @@
 import random
 
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+
+def rules():
+    with open(BASE_DIR / "rules.txt", "r") as file:
+        print(file.read())
+
 def user_name():
     while True:
         name = input("Enter your name: ")
@@ -63,13 +71,15 @@ def option():
             print("You enterd invalid value")
 
 def menu():
-    print("MAIN MENU\nPlay game\nExit")
+    user_name()
+    print("MAIN MENU\nPlay game\nView rules\nExit")
     while True:
         menu_input =  input("Enter your choice (Play game/Exit): ").strip().lower()
         if menu_input == "exit":
             return
+        elif menu_input == "view rules":
+            rules()
         elif menu_input == "play game":
-            user_name()
             option()
         else:
             print("You enterd invalid value")
