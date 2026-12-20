@@ -1,0 +1,7 @@
+
+================ MAIN MENU ================
+
+Play game
+View rules
+View score
+Exit

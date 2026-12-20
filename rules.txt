@@ -1,15 +1,16 @@
+
 ================ HOW TO PLAY ================
 
 GAME MODES:
 User Guesses: The computer picks a secret number between 1 and 100.
-            You have to guess it before running out of chances.
-            After each guess, you will get a hint: 'Too high' or 'Too low'.
+    You have to guess it before running out of chances.
+    After each guess, you will get a hint: 'Too high' or 'Too low'.
 
 Computer Guesses: You think of a secret number between 1 and 100.
-            The computer will try to guess it. Reply with:
-            'H' -> if the computer's guess is Too High
-            'L' -> if the computer's guess is Too Low
-            'C' -> if the computer's guess is Correct
+    The computer will try to guess it. Reply with:
+    'H' -> if the computer's guess is Too High
+    'L' -> if the computer's guess is Too Low
+    'C' -> if the computer's guess is Correct
 
 DIFFICULTY LEVELS (User Mode):
     - Easy:   10 chances
@@ -17,5 +18,5 @@ DIFFICULTY LEVELS (User Mode):
     - Hard:   5 chances
 
 SCORING:
-    - Fewer chances = Better score! Your best (lowest) attempts are saved.
+            - Fewer chances = Better score! Your best (lowest) attempts are saved.
 =============================================
