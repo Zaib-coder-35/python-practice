@@ -1,0 +1,161 @@
+I checked your latest GitHub update, including num_guess.py, rules.txt, and menu.txt.
+
+Good news: you've made significant progress since the previous version! You've now implemented difficulty levels, attempt limits, and the computer guessing mode.
+
+I also noticed that you've started designing a scoring system. Let's work on that.
+
+My verdict: Your project has a good structure, but I found a few bugs that you should fix before considering the current version fully functional.
+1. Is your current code running fine?
+I can inspect the code on GitHub, but I can't execute it on your Windows computer. This is a static code review.
+
+Here are the issues I found:
+Issue 1: Exception handling
+Bug
+
+In user_play(), you have:
+except ValueError:
+    print("Oops! That was not a valid number. Try again...")
+
+
+After this, your program continues and tries to use user_guess, even though converting the input to an integer failed.
+
+Hint: What statement have you used before to skip the rest of a loop iteration and start again?
+Issue 2: Computer guessing
+Edge case
+
+In com_play(), consider what happens when:
+- The computer guesses 1, and you reply H.
+- The computer guesses 100, and you reply L.
+Your updated range can become invalid, causing random.randint() to raise an error.
+
+Think about how you can detect an impossible range before generating another guess.
+Issue 3: Menu navigation
+Improvement
+
+Your game() function calls itself again when the user enters an invalid choice.
+
+You already know while True, so use a loop instead of recursion here.
+Issue 4: Score function
+Incomplete
+
+Your score() function currently displays:
+print(f"{name} score: Not played yet")
+print("Computer score: Not played yet")
+
+
+It doesn't actually track or save scores yet.
+
+The relevant code is in your num_guess.py.
+2. How to implement your scoring system
+Let's understand the requirement first:
+Fewer chances = Better score! Your best (lowest) attempts are saved.
+
+Suppose you play Easy mode three times:
+Game	Attempts	Result
+1	7	Win
+2	4	Win
+3	6	Win
+Your best score should be 4 attempts.
+
+The program should never replace that score with 6 or 7.
+Step 1: Create a place to store scores
+Before your functions, think about creating a dictionary.
+
+For example:
+best_scores = {
+    "Easy": None,
+    "Medium": None,
+    "Hard": None
+}
+
+
+Why a dictionary?
+
+Because you have three difficulty levels, and each level should maintain its own best score.
+
+None means the player hasn't won a game at that difficulty yet.
+Step 2: Update the best score
+Look inside your user_play() function.
+
+You already have:
+if user_guess == com_choice:
+    print(f"You win.\nYou guessed the number in {chance} chances.")
+    break
+
+
+Think about adding your scoring logic between the print() and break.
+
+Your logic should be:
+1. Get the existing best score for the selected difficulty.
+2. Check whether a previous score exists.
+3. If no previous score exists, save the current attempts.
+4. If a previous score exists, compare it with the current attempts.
+5. Save the current attempts only if they are lower.
+The important comparison is:
+chance < best_scores[level_name]
+
+
+I'll leave the implementation to you so you can practise writing the logic yourself.
+Step 3: Display the scores
+Your score() function should display something like this:
+🏆 SCOREBOARD
+Example game results
+Difficulty
+Best attempts
+
+Easy
+4
+
+Medium
+
+5
+
+Hard
+
+Not played yet
+
+Illustrative results, not actual scores from your game.
+
+Step 4: Make scores permanent
+There's one important distinction:
+- Dictionary: Saves scores while the program is running.
+- File storage: Saves scores even after the program closes.
+Since you're already using pathlib and external .txt files, you can eventually learn Python's json module.
+
+JSON is a good way to store structured data such as:
+{
+    "Easy": 4,
+    "Medium": 5,
+    "Hard": null
+}
+
+
+You don't need to implement this immediately. First make the dictionary-based scoring work.
+3. One additional bug to investigate
+In user_play(), your final losing message is currently inside the user_guess < com_choice condition.
+
+That means if the player's final guess is too high, the game can end without displaying the losing message.
+
+Think about moving the end-of-game check somewhere that handles both incorrect guesses.
+4. Your next development priorities
+I'd recommend this order:
+Development checklist
+
+0/7
+
+[ ] Fix ValueError handling in user_play().
+[ ] Fix computer guessing range validation.
+[ ] Fix the final-attempt losing message.
+[ ] Implement best-score tracking using a dictionary.
+[ ] Display scores in score().
+[ ] Save scores permanently using JSON.
+[ ] Improve menu navigation.
+
+My final advice
+I particularly like that you're building this project independently instead of following a complete tutorial.
+
+You're now working with concepts that will become useful when you start learning databases, data structures, and larger software projects.
+
+One question about your scoring system: Do you want the best scores to remain saved even after the user closes and restarts the game?
+
+I recommend that approach, but let's build it one step at a time. 🚀
