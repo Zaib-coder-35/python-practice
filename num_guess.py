@@ -1,10 +1,16 @@
+import getpass
+import hashlib
+import hmac
 import json
 import random
+import secrets
 from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent
 SCORE_FILE = BASE_DIR / "scores.json"
+RECORD_FILE = BASE_DIR / "record.txt"
+PASSWORD_HASH_ITERATIONS = 600_000
 DIFFICULTIES = {
     "1": ("Easy", 10),
     "easy": ("Easy", 10),
@@ -15,44 +21,207 @@ DIFFICULTIES = {
 }
 
 
+class UserAuth:
+    def __init__(self, record_file=RECORD_FILE):
+        self.record_file = record_file
+
+    def _load_accounts(self):
+        if not self.record_file.exists():
+            return {}
+
+        accounts = {}
+        try:
+            with self.record_file.open("r", encoding="utf-8") as file:
+                invalid_record_found = False
+                for line in file:
+                    record = line.rstrip("\r\n")
+                    if not record:
+                        continue
+                    user_name, separator, credentials = record.partition(":")
+                    if not separator or not user_name or not credentials:
+                        invalid_record_found = True
+                        continue
+
+                    parts = credentials.split(":")
+                    if (
+                        len(parts) == 2
+                        and len(parts[0]) == 32
+                        and len(parts[1]) == 64
+                    ):
+                        accounts[user_name] = (parts[0], parts[1])
+                    else:
+                        accounts[user_name] = (None, credentials)
+                if invalid_record_found:
+                    print("Some invalid account records were skipped.")
+        except OSError:
+            print("Could not read account records.")
+            return None
+        return accounts
+
+    @staticmethod
+    def _password_hash(password, salt):
+        return hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), salt, PASSWORD_HASH_ITERATIONS
+        ).hex()
+
+    def _save_account(self, user_name, salt, password_hash):
+        try:
+            with self.record_file.open("a", encoding="utf-8") as file:
+                file.write(f"{user_name}:{salt.hex()}:{password_hash}\n")
+        except OSError:
+            print("Could not save the account.")
+            return False
+        return True
+
+    def _upgrade_legacy_accounts(self, accounts):
+        upgraded_accounts = {}
+        for user_name, (salt_hex, saved_hash) in accounts.items():
+            if salt_hex is None:
+                salt = secrets.token_bytes(16)
+                saved_hash = self._password_hash(saved_hash, salt)
+                salt_hex = salt.hex()
+            upgraded_accounts[user_name] = (salt_hex, saved_hash)
+
+        try:
+            with self.record_file.open("w", encoding="utf-8") as file:
+                for user_name, (salt_hex, saved_hash) in upgraded_accounts.items():
+                    file.write(f"{user_name}:{salt_hex}:{saved_hash}\n")
+        except OSError:
+            print("Could not upgrade the old account records.")
+            return False
+        return True
+
+    def sign_up(self):
+        accounts = self._load_accounts()
+        if accounts is None:
+            return None
+
+        user_name = input("Username: ").strip()
+        if not user_name or ":" in user_name:
+            print("Username cannot be empty or contain ':'.")
+            return None
+        if user_name in accounts:
+            print("Username already exists.")
+            return None
+
+        password = getpass.getpass("Password: ")
+        if not password:
+            print("Password cannot be empty.")
+            return None
+        if password != getpass.getpass("Confirm password: "):
+            print("Passwords do not match.")
+            return None
+
+        salt = secrets.token_bytes(16)
+        password_hash = self._password_hash(password, salt)
+        if self._save_account(user_name, salt, password_hash):
+            print("Sign up successful. Welcome!")
+            return user_name
+        return None
+
+    def login(self):
+        accounts = self._load_accounts()
+        if accounts is None:
+            return None
+
+        user_name = input("Username: ").strip()
+        password = getpass.getpass("Password: ")
+        saved_account = accounts.get(user_name)
+        if saved_account is None:
+            print("Incorrect username or password.")
+            return None
+
+        salt_hex, saved_hash = saved_account
+        if salt_hex is None:
+            password_matches = hmac.compare_digest(password, saved_hash)
+        else:
+            try:
+                salt = bytes.fromhex(salt_hex)
+            except ValueError:
+                print("Account record is invalid. Please contact the game owner.")
+                return None
+            password_hash = self._password_hash(password, salt)
+            password_matches = hmac.compare_digest(password_hash, saved_hash)
+        if not password_matches:
+            print("Incorrect username or password.")
+            return None
+
+        if any(salt is None for salt, _ in accounts.values()):
+            self._upgrade_legacy_accounts(accounts)
+        print(f"Login successful. Welcome back, {user_name}!")
+        return user_name
+
+    def run(self):
+        while True:
+            choice = input("1. Sign up / 2. Login / 3. Exit: ").strip().lower()
+            if choice in ("1", "sign up", "signup"):
+                user_name = self.sign_up()
+                if user_name is not None:
+                    return user_name
+            elif choice in ("2", "login"):
+                user_name = self.login()
+                if user_name is not None:
+                    return user_name
+            elif choice in ("3", "exit"):
+                return None
+            else:
+                print("Invalid choice.")
+
+
 def read_text(filename):
     with open(BASE_DIR / filename, "r", encoding="utf-8") as file:
         print(file.read())
 
 
-def load_scores():
-    empty_scores = {"Easy": None, "Medium": None, "Hard": None}
-
+def _read_score_data():
     if not SCORE_FILE.exists():
-        return empty_scores
+        return {"users": {}}
 
     try:
-        with open(SCORE_FILE, "r", encoding="utf-8") as file:
+        with SCORE_FILE.open("r", encoding="utf-8") as file:
             saved_scores = json.load(file)
-        for level in empty_scores:
-            value = saved_scores.get(level)
-            if isinstance(value, int) and value > 0:
-                empty_scores[level] = value
     except (json.JSONDecodeError, OSError):
         print("Could not read saved scores. Starting with an empty scoreboard.")
+        return {"users": {}}
+
+    if not isinstance(saved_scores, dict):
+        print("Could not read saved scores. Starting with an empty scoreboard.")
+        return {"users": {}}
+    if isinstance(saved_scores.get("users"), dict):
+        return saved_scores
+
+    # Keep the old shared scoreboard, but do not assign it to any new account.
+    legacy_scores = {
+        level: saved_scores[level]
+        for level in ("Easy", "Medium", "Hard")
+        if level in saved_scores
+    }
+    return {"_legacy_scores": legacy_scores, "users": {}}
+
+
+def load_scores(user_name):
+    empty_scores = {"Easy": None, "Medium": None, "Hard": None}
+    saved_scores = _read_score_data()["users"].get(user_name, {})
+    if not isinstance(saved_scores, dict):
+        print("Could not read this player's scores. Starting with an empty scoreboard.")
+        return empty_scores
+
+    for level in empty_scores:
+        value = saved_scores.get(level)
+        if isinstance(value, int) and value > 0:
+            empty_scores[level] = value
 
     return empty_scores
 
 
-def save_scores(scores):
+def save_scores(user_name, scores):
+    score_data = _read_score_data()
+    score_data["users"][user_name] = scores
     try:
-        with open(SCORE_FILE, "w", encoding="utf-8") as file:
-            json.dump(scores, file, indent=4)
+        with SCORE_FILE.open("w", encoding="utf-8") as file:
+            json.dump(score_data, file, indent=4)
     except OSError:
         print("Could not save the scoreboard.")
-
-
-def get_user_name():
-    while True:
-        name = input("Enter your name: ").strip()
-        if name:
-            return name
-        print("It is necessary.")
 
 
 def choose_difficulty():
@@ -78,11 +247,11 @@ def display_score(name, scores):
         print(f"{level}: {result if result is not None else 'Not played yet'}")
 
 
-def update_score(scores, level_name, attempts):
+def update_score(user_name, scores, level_name, attempts):
     current_best = scores[level_name]
     if current_best is None or attempts < current_best:
         scores[level_name] = attempts
-        save_scores(scores)
+        save_scores(user_name, scores)
         return True
     return False
 
@@ -113,7 +282,7 @@ def user_play(name, scores):
         attempt += 1
         if user_guess == secret_number:
             print(f"You win.\nYou guessed the number in {attempt} chances.")
-            if update_score(scores, level_name, attempt):
+            if update_score(name, scores, level_name, attempt):
                 print("New best score!")
             return
         if user_guess > secret_number:
@@ -163,7 +332,7 @@ def com_play(name, scores):
                 f"Computer wins.\nComputer guessed the number "
                 f"in {attempt} chances."
             )
-            if update_score(scores, level_name, attempt):
+            if update_score(name, scores, level_name, attempt):
                 print("New computer best score!")
             return
 
@@ -213,8 +382,11 @@ def play_session(name, scores):
 
 
 def game():
-    name = get_user_name()
-    scores = load_scores()
+    name = UserAuth().run()
+    if name is None:
+        print("Goodbye.")
+        return
+    scores = load_scores(name)
 
     while True:
         read_text("menu.txt")
