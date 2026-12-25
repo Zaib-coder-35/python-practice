@@ -4,11 +4,5 @@
         "Medium": null,
         "Hard": null
     },
-    "users": {
-        "shahzaib_25": {
-            "Easy": 7,
-            "Medium": null,
-            "Hard": 5
-        }
-    }
+    "users": {}
 }

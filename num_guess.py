@@ -151,6 +151,58 @@ class UserAuth:
         print(f"Login successful. Welcome back, {user_name}!")
         return user_name
 
+    def delete_account(self, user_name):
+        accounts = self._load_accounts()
+        if accounts is None:
+            return False
+
+        saved_account = accounts.get(user_name)
+        if saved_account is None:
+            print("Your account could not be found.")
+            return False
+
+        password = getpass.getpass("Enter your password to confirm: ")
+        salt_hex, saved_hash = saved_account
+        if salt_hex is None:
+            password_matches = hmac.compare_digest(password, saved_hash)
+        else:
+            try:
+                salt = bytes.fromhex(salt_hex)
+            except ValueError:
+                print("Account record is invalid. Please contact the game owner.")
+                return False
+            password_hash = self._password_hash(password, salt)
+            password_matches = hmac.compare_digest(password_hash, saved_hash)
+
+        if not password_matches:
+            print("Incorrect password. Account was not deleted.")
+            return False
+
+        confirmation = input(
+            "This permanently deletes your account and scores. Type DELETE: "
+        ).strip()
+        if confirmation != "DELETE":
+            print("Account deletion cancelled.")
+            return False
+
+        try:
+            with self.record_file.open("w", encoding="utf-8") as file:
+                for name, (saved_salt, saved_password_hash) in accounts.items():
+                    if name == user_name:
+                        continue
+                    if saved_salt is None:
+                        file.write(f"{name}:{saved_password_hash}\n")
+                    else:
+                        file.write(
+                            f"{name}:{saved_salt}:{saved_password_hash}\n"
+                        )
+        except OSError:
+            print("Could not delete the account.")
+            return False
+
+        print(f"Account '{user_name}' has been deleted.")
+        return True
+
     def run(self):
         while True:
             choice = input("1. Sign up / 2. Login / 3. Exit: ").strip().lower()
@@ -222,6 +274,21 @@ def save_scores(user_name, scores):
             json.dump(score_data, file, indent=4)
     except OSError:
         print("Could not save the scoreboard.")
+
+
+def delete_scores(user_name):
+    score_data = _read_score_data()
+    if user_name not in score_data["users"]:
+        return True
+
+    del score_data["users"][user_name]
+    try:
+        with SCORE_FILE.open("w", encoding="utf-8") as file:
+            json.dump(score_data, file, indent=4)
+    except OSError:
+        print("Could not delete the player's saved scores.")
+        return False
+    return True
 
 
 def choose_difficulty():
@@ -382,7 +449,8 @@ def play_session(name, scores):
 
 
 def game():
-    name = UserAuth().run()
+    auth = UserAuth()
+    name = auth.run()
     if name is None:
         print("Goodbye.")
         return
@@ -392,10 +460,11 @@ def game():
         read_text("menu.txt")
         choice = input(
             "Enter your choice "
-            "(1. Play game/2. View score/3. View rules/4. Exit): "
+            "(1. Play game/2. View score/3. View rules/"
+            "4. Delete account/5. Exit): "
         ).strip().lower()
 
-        if choice in ("exit", "4"):
+        if choice in ("exit", "5"):
             return
         if choice in ("play game", "1"):
             play_session(name, scores)
@@ -403,6 +472,11 @@ def game():
             display_score(name, scores)
         elif choice in ("view rules", "3"):
             read_text("rules.txt")
+        elif choice in ("delete account", "4"):
+            if auth.delete_account(name):
+                if delete_scores(name):
+                    print("All data for your account has been deleted.")
+                return
         else:
             print("You entered invalid value.")
 
